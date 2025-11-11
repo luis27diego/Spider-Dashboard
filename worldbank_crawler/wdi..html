@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WDI 2024 - Grafo Interactivo de Tablas</title>
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <script src="https://unpkg.com/force-graph@1.43.5/dist/force-graph.min.js"></script>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #0f0f1a;
+            color: #eee;
+            overflow: hidden;
+        }
+        #graph {
+            width: 100vw;
+            height: 100vh;
+        }
+        .controls {
+            position: absolute;
+            top: 15px;
+            left: 15px;
+            background: rgba(20, 25, 45, 0.95);
+            padding: 15px;
+            border-radius: 12px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.6);
+            z-index: 100;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(100, 150, 255, 0.3);
+        }
+        h1 {
+            margin: 0 0 10px 0;
+            font-size: 1.4em;
+            color: #64b5ff;
+        }
+        .legend {
+            margin-top: 15px;
+            font-size: 0.9em;
+        }
+        .legend-item {
+            display: flex;
+            align-items: center;
+            margin: 6px 0;
+        }
+        .legend-color {
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            margin-right: 8px;
+        }
+        .info {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            background: rgba(20, 25, 45, 0.95);
+            padding: 12px 18px;
+            border-radius: 10px;
+            font-size: 0.9em;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(100, 150, 255, 0.3);
+        }
+    </style>
+</head>
+<body>
+    <div id="graph"></div>
+
+    <div class="controls">
+        <h1>🌍 World Development Indicators</h1>
+        <p><strong>Arrastra</strong> nodos • <strong>Zoom</strong> con rueda • <strong>Clic</strong> en nodo para destacar</p>
+        
+        <div class="legend">
+            <div class="legend-item"><div class="legend-color" style="background:#FF6B6B"></div> WORLD VIEW</div>
+            <div class="legend-item"><div class="legend-color" style="background:#4ECDC4"></div> POVERTY AND SHARED PROSPERITY</div>
+            <div class="legend-item"><div class="legend-color" style="background:#45B7D1"></div> PEOPLE</div>
+            <div class="legend-item"><div class="legend-color" style="background:#96CEB4"></div> ENVIRONMENT</div>
+            <div class="legend-item"><div class="legend-color" style="background:#FECA57"></div> ECONOMY</div>
+            <div class="legend-item"><div class="legend-color" style="background:#DDA0DD"></div> STATES AND MARKETS</div>
+            <div class="legend-item"><div class="legend-color" style="background:#98D8C8"></div> GLOBAL LINKS</div>
+            <div class="legend-item"><div class="legend-color" style="background:gray"></div> COUNTRY PROFILES</div>
+        </div>
+    </div>
+
+    <div class="info">
+        🟢 Secciones (grandes) | 🔵 Tablas (pequeñas)<br>
+        Total: 7 secciones • 113 tablas
+    </div>
+
+    <script>
+        // === DATOS DEL GRAFO ===
+        const graphData = {
+            nodes: [
+                // Secciones
+                { id: "section_0", name: "WORLD VIEW", group: 0, val: 40 },
+                { id: "section_1", name: "POVERTY AND SHARED PROSPERITY", group: 1, val: 35 },
+                { id: "section_2", name: "PEOPLE", group: 2, val: 50 },
+                { id: "section_3", name: "ENVIRONMENT", group: 3, val: 40 },
+                { id: "section_4", name: "ECONOMY", group: 4, val: 45 },
+                { id: "section_5", name: "STATES AND MARKETS", group: 5, val: 38 },
+                { id: "section_6", name: "GLOBAL LINKS", group: 6, val: 35 },
+                { id: "section_7", name: "COUNTRY PROFILES", group: 7, val: 30 },
+
+                // Tablas (solo IDs, nombres en links)
+                { id: "table_WV.1", group: 0, val: 8 },
+                { id: "table_WV.2", group: 0, val: 8 },
+                { id: "table_WV.3", group: 0, val: 8 },
+                { id: "table_WV.4", group: 0, val: 8 },
+                { id: "table_WV.5", group: 0, val: 8 },
+                
+                { id: "table_1.1", group: 1, val: 8 },
+                { id: "table_1.2", group: 1, val: 8 },
+                { id: "table_1.2.2", group: 1, val: 8 },
+                { id: "table_1.3", group: 1, val: 8 },
+                { id: "table_1.4", group: 1, val: 8 },
+                
+                // PEOPLE (muchas tablas)
+                { id: "table_2.1", group: 2, val: 8 }, { id: "table_2.2", group: 2, val: 8 }, { id: "table_2.3", group: 2, val: 8 },
+                { id: "table_2.4", group: 2, val: 8 }, { id: "table_2.5", group: 2, val: 8 }, { id: "table_2.6", group: 2, val: 8 },
+                { id: "table_2.7", group: 2, val: 8 }, { id: "table_2.8", group: 2, val: 8 }, { id: "table_2.9", group: 2, val: 8 },
+                { id: "table_2.10", group: 2, val: 8 }, { id: "table_2.11", group: 2, val: 8 }, { id: "table_2.12", group: 2, val: 8 },
+                { id: "table_2.13", group: 2, val: 8 }, { id: "table_2.14", group: 2, val: 8 }, { id: "table_2.15", group: 2, val: 8 },
+                { id: "table_2.16", group: 2, val: 8 }, { id: "table_2.17", group: 2, val: 8 }, { id: "table_2.18", group: 2, val: 8 },
+                { id: "table_2.19", group: 2, val: 8 }, { id: "table_2.19.2", group: 2, val: 8 }, { id: "table_2.19.3", group: 2, val: 8 },
+                
+                // ENVIRONMENT
+                { id: "table_3.1", group: 3, val: 8 }, { id: "table_3.2", group: 3, val: 8 }, { id: "table_3.3", group: 3, val: 8 },
+                { id: "table_3.4", group: 3, val: 8 }, { id: "table_3.5", group: 3, val: 8 }, { id: "table_3.6", group: 3, val: 8 },
+                { id: "table_3.7", group: 3, val: 8 }, { id: "table_3.8", group: 3, val: 8 }, { id: "table_3.9", group: 3, val: 8 },
+                { id: "table_3.10", group: 3, val: 8 }, { id: "table_3.11", group: 3, val: 8 }, { id: "table_3.12", group: 3, val: 8 },
+                { id: "table_3.13", group: 3, val: 8 }, { id: "table_3.14", group: 3, val: 8 },
+                
+                // ECONOMY
+                { id: "table_4.1", group: 4, val: 8 }, { id: "table_4.2", group: 4, val: 8 }, { id: "table_4.3", group: 4, val: 8 },
+                { id: "table_4.4", group: 4, val: 8 }, { id: "table_4.5", group: 4, val: 8 }, { id: "table_4.6", group: 4, val: 8 },
+                { id: "table_4.7", group: 4, val: 8 }, { id: "table_4.8", group: 4, val: 8 }, { id: "table_4.9", group: 4, val: 8 },
+                { id: "table_4.10", group: 4, val: 8 }, { id: "table_4.11", group: 4, val: 8 }, { id: "table_4.12", group: 4, val: 8 },
+                { id: "table_4.13", group: 4, val: 8 }, { id: "table_4.14", group: 4, val: 8 }, { id: "table_4.15", group: 4, val: 8 },
+                { id: "table_4.16", group: 4, val: 8 }, { id: "table_4.17", group: 4, val: 8 },
+                
+                // STATES AND MARKETS
+                { id: "table_5.1", group: 5, val: 8 }, { id: "table_5.2", group: 5, val: 8 }, { id: "table_5.3", group: 5, val: 8 },
+                { id: "table_5.4", group: 5, val: 8 }, { id: "table_5.5", group: 5, val: 8 }, { id: "table_5.6", group: 5, val: 8 },
+                { id: "table_5.6.2", group: 5, val: 8 }, { id: "table_5.7", group: 5, val: 8 }, { id: "table_5.7.2", group: 5, val: 8 },
+                { id: "table_5.8", group: 5, val: 8 }, { id: "table_5.8.2", group: 5, val: 8 }, { id: "table_5.9", group: 5, val: 8 },
+                { id: "table_5.10", group: 5, val: 8 }, { id: "table_5.11", group: 5, val: 8 }, { id: "table_5.12", group: 5, val: 8 },
+                { id: "table_5.13", group: 5, val: 8 },
+                
+                // GLOBAL LINKS
+                { id: "table_6.1", group: 6, val: 8 }, { id: "table_6.2", group: 6, val: 8 }, { id: "table_6.3", group: 6, val: 8 },
+                { id: "table_6.4", group: 6, val: 8 }, { id: "table_6.5", group: 6, val: 8 }, { id: "table_6.6", group: 6, val: 8 },
+                { id: "table_6.7", group: 6, val: 8 }, { id: "table_6.8", group: 6, val: 8 }, { id: "table_6.9", group: 6, val: 8 },
+                { id: "table_6.10", group: 6, val: 8 }, { id: "table_6.11", group: 6, val: 8 }, { id: "table_6.12", group: 6, val: 8 },
+                { id: "table_6.13", group: 6, val: 8 }
+            ],
+            links: [
+                // WORLD VIEW
+                { source: "section_0", target: "table_WV.1", label: "WV.1" },
+                { source: "section_0", target: "table_WV.2", label: "WV.2" },
+                { source: "section_0", target: "table_WV.3", label: "WV.3" },
+                { source: "section_0", target: "table_WV.4", label: "WV.4" },
+                { source: "section_0", target: "table_WV.5", label: "WV.5" },
+                
+                // POVERTY
+                { source: "section_1", target: "table_1.1", label: "1.1" },
+                { source: "section_1", target: "table_1.2", label: "1.2" },
+                { source: "section_1", target: "table_1.2.2", label: "1.2.2" },
+                { source: "section_1", target: "table_1.3", label: "1.3" },
+                { source: "section_1", target: "table_1.4", label: "1.4" },
+                
+                // PEOPLE (2.x)
+                { source: "section_2", target: "table_2.1", label: "2.1" }, { source: "section_2", target: "table_2.2", label: "2.2" },
+                { source: "section_2", target: "table_2.3", label: "2.3" }, { source: "section_2", target: "table_2.4", label: "2.4" },
+                { source: "section_2", target: "table_2.5", label: "2.5" }, { source: "section_2", target: "table_2.6", label: "2.6" },
+                { source: "section_2", target: "table_2.7", label: "2.7" }, { source: "section_2", target: "table_2.8", label: "2.8" },
+                { source: "section_2", target: "table_2.9", label: "2.9" }, { source: "section_2", target: "table_2.10", label: "2.10" },
+                { source: "section_2", target: "table_2.11", label: "2.11" }, { source: "section_2", target: "table_2.12", label: "2.12" },
+                { source: "section_2", target: "table_2.13", label: "2.13" }, { source: "section_2", target: "table_2.14", label: "2.14" },
+                { source: "section_2", target: "table_2.15", label: "2.15" }, { source: "section_2", target: "table_2.16", label: "2.16" },
+                { source: "section_2", target: "table_2.17", label: "2.17" }, { source: "section_2", target: "table_2.18", label: "2.18" },
+                { source: "section_2", target: "table_2.19", label: "2.19" }, { source: "section_2", target: "table_2.19.2", label: "2.19.2" },
+                { source: "section_2", target: "table_2.19.3", label: "2.19.3" },
+                
+                // ENVIRONMENT (3.x)
+                { source: "section_3", target: "table_3.1", label: "3.1" }, { source: "section_3", target: "table_3.2", label: "3.2" },
+                { source: "section_3", target: "table_3.3", label: "3.3" }, { source: "section_3", target: "table_3.4", label: "3.4" },
+                { source: "section_3", target: "table_3.5", label: "3.5" }, { source: "section_3", target: "table_3.6", label: "3.6" },
+                { source: "section_3", target: "table_3.7", label: "3.7" }, { source: "section_3", target: "table_3.8", label: "3.8" },
+                { source: "section_3", target: "table_3.9", label: "3.9" }, { source: "section_3", target: "table_3.10", label: "3.10" },
+                { source: "section_3", target: "table_3.11", label: "3.11" }, { source: "section_3", target: "table_3.12", label: "3.12" },
+                { source: "section_3", target: "table_3.13", label: "3.13" }, { source: "section_3", target: "table_3.14", label: "3.14" },
+                
+                // ECONOMY (4.x)
+                { source: "section_4", target: "table_4.1", label: "4.1" }, { source: "section_4", target: "table_4.2", label: "4.2" },
+                { source: "section_4", target: "table_4.3", label: "4.3" }, { source: "section_4", target: "table_4.4", label: "4.4" },
+                { source: "section_4", target: "table_4.5", label: "4.5" }, { source: "section_4", target: "table_4.6", label: "4.6" },
+                { source: "section_4", target: "table_4.7", label: "4.7" }, { source: "section_4", target: "table_4.8", label: "4.8" },
+                { source: "section_4", target: "table_4.9", label: "4.9" }, { source: "section_4", target: "table_4.10", label: "4.10" },
+                { source: "section_4", target: "table_4.11", label: "4.11" }, { source: "section_4", target: "table_4.12", label: "4.12" },
+                { source: "section_4", target: "table_4.13", label: "4.13" }, { source: "section_4", target: "table_4.14", label: "4.14" },
+                { source: "section_4", target: "table_4.15", label: "4.15" }, { source: "section_4", target: "table_4.16", label: "4.16" },
+                { source: "section_4", target: "table_4.17", label: "4.17" },
+                
+                // STATES (5.x)
+                { source: "section_5", target: "table_5.1", label: "5.1" }, { source: "section_5", target: "table_5.2", label: "5.2" },
+                { source: "section_5", target: "table_5.3", label: "5.3" }, { source: "section_5", target: "table_5.4", label: "5.4" },
+                { source: "section_5", target: "table_5.5", label: "5.5" }, { source: "section_5", target: "table_5.6", label: "5.6" },
+                { source: "section_5", target: "table_5.6.2", label: "5.6.2" }, { source: "section_5", target: "table_5.7", label: "5.7" },
+                { source: "section_5", target: "table_5.7.2", label: "5.7.2" }, { source: "section_5", target: "table_5.8", label: "5.8" },
+                { source: "section_5", target: "table_5.8.2", label: "5.8.2" }, { source: "section_5", target: "table_5.9", label: "5.9" },
+                { source: "section_5", target: "table_5.10", label: "5.10" }, { source: "section_5", target: "table_5.11", label: "5.11" },
+                { source: "section_5", target: "table_5.12", label: "5.12" }, { source: "section_5", target: "table_5.13", label: "5.13" },
+                
+                // GLOBAL LINKS (6.x)
+                { source: "section_6", target: "table_6.1", label: "6.1" }, { source: "section_6", target: "table_6.2", label: "6.2" },
+                { source: "section_6", target: "table_6.3", label: "6.3" }, { source: "section_6", target: "table_6.4", label: "6.4" },
+                { source: "section_6", target: "table_6.5", label: "6.5" }, { source: "section_6", target: "table_6.6", label: "6.6" },
+                { source: "section_6", target: "table_6.7", label: "6.7" }, { source: "section_6", target: "table_6.8", label: "6.8" },
+                { source: "section_6", target: "table_6.9", label: "6.9" }, { source: "section_6", target: "table_6.10", label: "6.10" },
+                { source: "section_6", target: "table_6.11", label: "6.11" }, { source: "section_6", target: "table_6.12", label: "6.12" },
+                { source: "section_6", target: "table_6.13", label: "6.13" }
+            ]
+        };
+
+        // Colores por sección
+        const colorPalette = [
+            "#FF6B6B", "#4ECDC4", "#45B7D1", "#96CEB4", 
+            "#FECA57", "#DDA0DD", "#98D8C8", "#95A5A6"
+        ];
+
+        const Graph = ForceGraph()
+            (document.getElementById('graph'))
+            .graphData(graphData)
+            .nodeId('id')
+            .nodeVal('val')
+            .nodeLabel(node => node.name || node.id.replace('table_', ''))
+            .nodeColor(node => colorPalette[node.group])
+            .nodeAutoColorBy('group')
+            .linkSource('source')
+            .linkTarget('target')
+            .linkLabel('label')
+            .linkWidth(2)
+            .linkDirectionalParticles(2)
+            .linkDirectionalParticleSpeed(0.005)
+            .linkDirectionalParticleWidth(2)
+            .linkColor(() => 'rgba(100, 180, 255, 0.4)')
+            .backgroundColor('#0f0f1a')
+            .d3Force('charge', d3.forceManyBody().strength(-800))
+            .d3Force('link', d3.forceLink().distance(100))
+            .d3Force('center', d3.forceCenter())
+            .onNodeClick(node => {
+                // Centrar en el nodo clickeado
+                Graph.centerAt(node.x, node.y, 1000);
+                Graph.zoom(4, 1000);
+            })
+            .nodeCanvasObject((node, ctx, globalScale) => {
+                const label = node.name || node.id.replace('table_', '').replace('section_', '');
+                const fontSize = node.val > 30 ? 14/globalScale : 10/globalScale;
+                ctx.font = `${fontSize}px Sans-Serif`;
+                ctx.fillStyle = 'white';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                
+                // Fondo del nodo
+                ctx.fillStyle = colorPalette[node.group];
+                ctx.beginPath();
+                ctx.arc(node.x, node.y, node.val * 1.5, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // Texto
+                ctx.fillStyle = node.val > 30 ? '#000' : '#fff';
+                ctx.fillText(label, node.x, node.y);
+                
+                // Borde blanco en secciones
+                if (node.val > 30) {
+                    ctx.strokeStyle = 'rgba(255,255,255,0.8)';
+                    ctx.lineWidth = 3/globalScale;
+                    ctx.stroke();
+                }
+            });
+
+        // Ajustar zoom inicial
+        setTimeout(() => {
+            Graph.zoomToFit(1000, 100);
+        }, 500);
+    </script>
+</body>
+</html>
